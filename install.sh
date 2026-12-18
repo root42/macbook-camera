@@ -18,7 +18,7 @@ done
 cd "$(dirname "$(readlink -f "$0")")"
 
 echo "== Updating sources"
-git submodule update --init --remote --merge
+git submodule update --init
 
 echo "== Firmware"
 cd facetimehd-firmware
@@ -26,7 +26,7 @@ make clean >/dev/null
 make ${FW_VER:+FW_VER=$FW_VER}
 sudo make install
 
-echo "== Driver ($(git -C ../facetimehd branch --show-current))"
+echo "== Driver ($(git -C ../facetimehd rev-parse --short HEAD))"
 cd ../facetimehd
 ver=$(sed -n 's/^PACKAGE_VERSION=//p' dkms.conf)
 src=/usr/src/facetimehd-$ver
@@ -38,6 +38,11 @@ fi
 sudo rm -rf "$src"
 sudo mkdir -p "$src"
 git ls-files -z | sudo xargs -0 cp --parents -t "$src"
+
+# Kernels built with gcc-15 (mainline 6.18.x via the mainline tool) need the
+# linuxbrew gcc@15/binutils pair to build modules; the upstream facetimehd
+# Makefile does not know that, so patch the copy before handing it to DKMS.
+sudo patch -N -p1 -d "$src" < fthd-gcc15-mk.patch
 sudo dkms install "facetimehd/$ver" ${force[@]+"${force[@]}"}
 
 # Copies from a plain "make install" would shadow the DKMS module
